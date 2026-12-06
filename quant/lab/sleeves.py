@@ -99,6 +99,14 @@ class AltSleeve:
                                  top=[dict(m=x["m"], name=names.get(x["m"], x["m"]), mom=x["mom"], score=x["score"])
                                       for x in ranked[:6]])
         ev = getattr(self, "events", None)
+        if cap <= 0:
+            for m in list(self.book.pos):
+                self.book.sell(t, m, opens[m], L.ALT_FEE, L.ALT_SLIP, 0, "운용 중지에 따른 정리")
+            if ev is not None:
+                ev.append(dict(t=t, account="coin", strategy=self.book.strategy,
+                               text="운용 중지: 과거 4년 검증에서 '최근 급등 알트가 더 오른다'는 가설이 기각됨 "
+                                    "(상위 종목이 다음날 평균보다 -0.14%/일) → 현금 보관"))
+            return
         if ev is not None:
             if not btc_ok:
                 txt = f"일간 점검: BTC가 20일 평균 대비 {btc.iloc[-1] / btc.iloc[-20:].mean() - 1:+.1%} → 알트 신규 매수 중단, 현금 대기"
