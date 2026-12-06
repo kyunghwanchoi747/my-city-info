@@ -1,0 +1,5 @@
+data/
+state/
+.env
+__pycache__/
+*.html
