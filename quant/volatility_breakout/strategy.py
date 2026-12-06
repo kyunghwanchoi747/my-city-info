@@ -24,6 +24,7 @@ class VolatilityBreakout(Strategy):
     use_ma_filter = True
     target_vol = 0.03   # 전일 변동폭이 3%를 넘으면 비중을 비례해서 줄임
     max_size = 0.99     # 자산 대비 최대 투입 비중
+    trade_start = 0     # 이 위치(행 번호)부터 매매 시작 (앞부분은 이동평균 계산용)
 
     def init(self):
         o = np.asarray(self.data.Open, dtype=float)
@@ -50,6 +51,8 @@ class VolatilityBreakout(Strategy):
         if self.position:
             self.position.close()
 
+        if i + 1 < self.trade_start:
+            return
         stop = self._next_target[i]
         if np.isnan(stop):
             return
