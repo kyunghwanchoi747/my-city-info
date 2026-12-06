@@ -1,0 +1,4 @@
+data/
+site/state.json
+site/data.json
+__pycache__/

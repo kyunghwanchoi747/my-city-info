@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quant Lab 계좌</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 증권사 계좌 화면처럼 조밀하고 정확하게
+   IDEA 국내 증권사 MTS의 '잔고·손익' 화면: 큰 평가금액, 빨강 상승/파랑 하락, 체결 내역
+   PICTURE 총자산 추이 면적 차트 + 계좌별 일별 손익표 + 그리드 사다리
+   COLOUR 흰 바탕(밤엔 #101216), 잉크 #111, 상승 #e0262f, 하락 #1c64f2, 회색 하나
+   TYPE IBM Plex Sans KR 700/500/400, 숫자는 tabular-nums
+   LAYOUT 상단 총자산+차트, 계좌 카드 3열, 탭별 상세(전략 상태 | 보유) 후 일지. 600px 이하 1열 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101216);--ink:light-dark(#111418,#eef0f3);--sub:light-dark(#6b7280,#9aa1ac);--line:light-dark(#e7e9ee,#262a31);--panel:light-dark(#f6f7f9,#171a20);--up:light-dark(#e0262f,#ff5a5f);--dn:light-dark(#1c64f2,#5b8cff);--chip:light-dark(#eef1f6,#20242c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}.flat{color:var(--sub)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+header{border-bottom:1px solid var(--line)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0}
+.brand{font-weight:700;font-size:17px}
+.meta{color:var(--sub);font-size:13px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px;padding:26px 0 18px;align-items:end}
+.lbl{color:var(--sub);font-size:13px}
+.big{font-size:clamp(30px,4.6vw,44px);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.chg{font-size:17px;font-weight:500;margin-top:4px}
+.kv{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.kv b{display:block;font-weight:500}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px "IBM Plex Sans KR",sans-serif;fill:var(--sub);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:20px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;background:var(--bg);text-align:left;font:inherit;color:inherit}
+.card[aria-selected=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.card h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.card .v{font-size:22px;font-weight:700}
+.spark{height:34px;margin-top:8px}.spark svg{width:100%;height:100%;display:block}
+section{padding:22px 0;border-top:8px solid var(--panel)}
+h2{font-size:19px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.panel{background:var(--panel);border-radius:12px;padding:16px}
+.panel h4{margin:0 0 10px;font-size:15px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--sub);font-weight:400;font-size:12.5px;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+td small{color:var(--sub);display:block;font-size:12px}
+.ladder{display:grid;gap:4px}
+.rung{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.rung i{height:10px;border-radius:3px;background:var(--chip)}
+.rung.on i{background:var(--up)}
+.rung.stop i{background:var(--dn);opacity:.55}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}
+.meter{height:8px;border-radius:4px;background:var(--chip);overflow:hidden;margin-top:4px}.meter span{display:block;height:100%;background:var(--ink)}
+.day{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dayh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);flex-wrap:wrap}
+.dayh b{font-size:15px}
+.ev{display:grid;grid-template-columns:3.4em 3.6em minmax(0,1fr) auto;gap:10px;padding:10px 14px;border-top:1px solid var(--line);align-items:start;font-size:14px}
+.tag{font-size:12px;font-weight:700;border-radius:5px;padding:2px 0;text-align:center}
+.tag.b{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}
+.tag.s{background:color-mix(in srgb,var(--dn) 14%,transparent);color:var(--dn)}
+.tag.j{background:var(--chip);color:var(--sub)}
+.why{color:var(--sub);font-size:13px;margin-top:2px}
+.amt{text-align:right}
+.empty{color:var(--sub);padding:18px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{font:inherit;font-size:14px;padding:9px 14px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+footer{color:var(--sub);font-size:12.5px;padding:24px 0 40px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cards{grid-template-columns:minmax(0,1fr)}.ev{grid-template-columns:3em 3.4em minmax(0,1fr)}.ev .amt{grid-column:3;text-align:left}table{font-size:13px}th,td{padding:7px 4px}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand">Quant Lab</div><div class="meta" id="meta">불러오는 중…</div></div></header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <div class="lbl">총 자산 (원화 환산)</div>
+      <div class="big num" id="tot">—</div>
+      <div class="chg num" id="totchg"></div>
+      <div class="kv" id="totkv"></div>
+    </div>
+    <div class="fig" id="eqfig"><svg id="eqsvg" role="img" aria-label="총 자산 추이"></svg></div>
+  </div>
+  <div class="cards" id="cards" role="tablist"></div>
+
+  <section id="daily">
+    <h2>일별 손익 현황</h2>
+    <div class="scroll"><table id="dtab"><thead><tr><th>날짜</th><th>코인</th><th>국내 주식</th><th>해외 주식</th><th>합계(원)</th><th>누적 수익률</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="detail">
+    <h2 id="dtitle">계좌 상세</h2>
+    <div class="grid2">
+      <div class="panel" id="strat"></div>
+      <div class="panel"><h4>보유 종목</h4><div class="scroll"><table id="ptab"><thead><tr><th>종목</th><th>평가금액</th><th>손익</th><th>수익률</th></tr></thead><tbody></tbody></table></div><div id="pempty"></div></div>
+    </div>
+  </section>
+
+  <section id="journal">
+    <h2>매매 일지</h2>
+    <div class="tabs" id="jtabs"></div>
+    <div id="jlist"></div>
+  </section>
+  <footer id="foot">체결·평가: 거래소 실시간 시세 기준 내부 체결 엔진 · 수수료·세금·슬리피지 반영</footer>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=v=>Math.round(v).toLocaleString('ko-KR');
+const usd=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=(v,c)=>c==='USD'?'$'+usd(v):won(v)+'원';
+const sgn=v=>v>0?'+':v<0?'−':'';
+const cls=v=>v>0.0000001?'up':v<-0.0000001?'dn':'flat';
+const smoney=(v,c)=>`<span class="num ${cls(v)}">${sgn(v)}${c==='USD'?'$'+usd(Math.abs(v)):won(Math.abs(v))+'원'}</span>`;
+const pct=v=>`<span class="num ${cls(v)}">${sgn(v)}${Math.abs(v*100).toFixed(2)}%</span>`;
+const ACC={coin:'코인',kr:'국내 주식',us:'해외 주식'};
+let D=null,cur=location.hash.slice(1)||'coin';
+if(!ACC[cur])cur='coin';
+
+function line(svg,pts,opt){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H||pts.length<1){svg.innerHTML='';return}
+  const p=opt.pad??{l:4,r:4,t:8,b:8};
+  if(opt.axis&&pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">추이는 다음 업데이트부터 그려집니다</text>`;return}
+  const ys=pts.map(d=>d.y),base=opt.base;
+  let lo=Math.min(...ys,base??Infinity),hi=Math.max(...ys,base??-Infinity);if(hi-lo<1e-9){hi+=1;lo-=1}
+  const span=hi-lo;lo-=span*.08;hi+=span*.08;
+  const n=pts.length,x=i=>p.l+(n<2?(W-p.l-p.r)/2:i*(W-p.l-p.r)/(n-1)),y=v=>p.t+(hi-v)*(H-p.t-p.b)/(hi-lo);
+  const last=ys[n-1],col=last>=(base??ys[0])?'var(--up)':'var(--dn)';
+  const d=pts.map((q,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(q.y).toFixed(1)}`).join('');
+  let g='';
+  if(base!=null)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(base)}" y2="${y(base)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  g+=`<path d="${d}L${x(n-1)},${H-p.b}L${x(0)},${H-p.b}Z" fill="${col}" opacity=".08"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${opt.w??2}"/>`;
+  if(opt.axis){
+    for(const v of [hi-(hi-lo)*.08,lo+(hi-lo)*.08])g+=`<text x="${W-p.r}" y="${y(v)-4}" text-anchor="end">${esc(opt.fmt(v))}</text>`;
+    g+=`<text x="${p.l}" y="${H-2}">${esc(pts[0].label)}</text>`;
+    if(W>420)g+=`<text x="${W-p.r}" y="${H-2}" text-anchor="end">${esc(pts[n-1].label)}</text>`;
+    g+=`<circle cx="${x(n-1)}" cy="${y(last)}" r="3.5" fill="${col}"/>`;
+  }
+  svg.innerHTML=g;
+}
+
+function totals(){
+  const fx0=D.history[0]?.fx??D.fx;
+  const start=D.accounts[0].start+D.accounts[1].start+D.accounts[2].start*fx0;
+  const now=D.accounts[0].equity+D.accounts[1].equity+D.accounts[2].equity*D.fx;
+  return{start,now,fx0};
+}
+function dayKey(t){return t.slice(0,10)}
+
+function renderTop(){
+  const{start,now}=totals();
+  $('tot').textContent=won(now)+'원';
+  $('totchg').innerHTML=`${smoney(now-start,'KRW')} &nbsp;${pct(now/start-1)} <span class="lbl">시작 대비</span>`;
+  const h=D.history,today=dayKey(D.updated);
+  const prev=[...h].reverse().find(r=>dayKey(r.t)<today);
+  const tv=r=>r.coin+r.kr+r.us*r.fx;
+  const dchg=prev?now-tv(prev):0;
+  const nt=D.trades.length;
+  $('totkv').innerHTML=`<div><span class="lbl">오늘 손익</span><b>${smoney(dchg,'KRW')}</b></div><div><span class="lbl">원금</span><b class="num">${won(start)}원</b></div><div><span class="lbl">누적 체결</span><b class="num">${nt}건</b></div><div><span class="lbl">원/달러</span><b class="num">${D.fx.toFixed(2)}</b></div>`;
+  $('meta').textContent=`${D.updated} 기준 · 개설 ${D.created.slice(0,10)}`;
+}
+
+function drawEq(){
+  const{start}=totals();
+  const pts=D.history.map(r=>({y:r.coin+r.kr+r.us*r.fx,label:r.t.slice(5,16)}));
+  line($('eqsvg'),pts,{base:start,axis:true,pad:{l:4,r:4,t:12,b:20},fmt:v=>(v/1e8).toFixed(3)+'억'});
+}
+
+function renderCards(){
+  $('cards').innerHTML=D.accounts.map(a=>{
+    const r=a.equity/a.start-1,pl=a.equity-a.start;
+    return `<button class="card" role="tab" id="card-${a.id}" data-id="${a.id}" aria-selected="${a.id===cur}">
+      <h3><span>${esc(a.name)}</span><span class="lbl num">${esc(a.price.name)} ${pct(a.price.chg)}</span></h3>
+      <div class="v num">${money(a.equity,a.ccy)}</div>
+      <div class="num">${smoney(pl,a.ccy)} ${pct(r)}</div>
+      <div class="spark"><svg id="sp-${a.id}"></svg></div></button>`}).join('');
+  for(const a of D.accounts){$('card-'+a.id).onclick=()=>{cur=a.id;location.hash=a.id;renderAll()}}
+  drawSparks();
+}
+function drawSparks(){for(const a of D.accounts){const s=$('sp-'+a.id);if(s)line(s,D.history.map(r=>({y:r[a.id]})),{base:a.start,w:1.5,pad:{l:1,r:1,t:3,b:3}})}}
+
+function renderDaily(){
+  const by={};for(const r of D.history)by[dayKey(r.t)]=r;
+  const days=Object.keys(by).sort();
+  const{start}=totals();
+  let prev={coin:D.accounts[0].start,kr:D.accounts[1].start,us:D.accounts[2].start,fx:D.history[0]?.fx??D.fx};
+  const rows=days.map(d=>{const r=by[d];
+    const dc=r.coin-prev.coin,dk=r.kr-prev.kr,du=r.us-prev.us;
+    const tot=dc+dk+(r.us*r.fx-prev.us*prev.fx);prev=r;
+    return {d,dc,dk,du,tot,cum:(r.coin+r.kr+r.us*r.fx)/start-1}});
+  $('dtab').tBodies[0].innerHTML=rows.reverse().map(x=>`<tr><td class="num">${x.d.slice(5).replace('-','.')}</td><td>${smoney(x.dc,'KRW')}</td><td>${smoney(x.dk,'KRW')}</td><td>${smoney(x.du,'USD')}</td><td><b>${smoney(x.tot,'KRW')}</b></td><td>${pct(x.cum)}</td></tr>`).join('')||'<tr><td colspan="6" class="flat">첫 마감 후 표시</td></tr>';
+}
+
+function stratPanel(a){
+  const parts=[];
+  for(const s of a.sleeves){
+    const st=s.status,r=s.equity/s.start-1;
+    let h=`<h4>${esc(s.name)} <span class="num" style="font-weight:400">${money(s.equity,a.ccy)} ${pct(r)}</span></h4>`;
+    if(s.name.startsWith('BTC')&&st){
+      const hiv=st.vol>0.43;
+      h+=`<div class="row"><span>20일 변동성</span><b class="num">${(st.vol*100).toFixed(0)}% <span class="lbl">(기준 43%)</span></b></div>`;
+      h+=`<div class="row"><span>국면</span><b>${esc(st.regime||'—')} · ${st.on?'그리드 가동':'현금 대기'}</b></div>`;
+      if(st.on&&st.levels?.length){
+        h+=`<div class="ladder" aria-label="그리드 매수칸">`+st.levels.map((l,i)=>`<div class="rung ${l.filled?'on':''}"><span class="lbl">${i+1}칸</span><i></i><span class="num">${won(l.buy)}</span></div>`).join('')+`<div class="rung stop"><span class="lbl">손절</span><i></i><span class="num">${won(st.stop)}</span></div></div>`;
+        h+=`<div class="lbl" style="margin-top:6px">빨강 = 보유 중인 칸 · 한 칸 위(+2%)에서 익절</div>`;
+      }
+      if(st.halted)h+=`<div class="row dn">월 손실 한도 도달로 이번 달 중단</div>`;
+    }else if(s.name.startsWith('알트')){
+      if(!st){h+=`<div class="lbl">첫 점검: 다음 09:00</div>`}else{
+        h+=`<div class="row"><span>BTC 20일 평균 대비</span><b>${pct(st.btc_vs_ma)}</b></div><div class="row"><span>시장 필터</span><b>${st.btc_ok?'통과 · 매수 가능':'미통과 · 현금 대기'}</b></div>`;
+        if(st.top?.length)h+=`<div class="lbl" style="margin-top:8px">상승 모멘텀 상위</div>`+st.top.map(t=>`<div class="row"><span>${esc(t.name)}</span><span>${pct(t.mom)}</span></div>`).join('');
+      }
+    }else{
+      if(!st){h+=`<div class="lbl">첫 점검: 다음 주 첫 거래일 개장</div>`}else{
+        h+=`<div class="row"><span>지수 60일 평균 대비</span><b>${pct(st.index_vs_ma)}</b></div><div class="row"><span>운용 모드</span><b>${esc(st.mode)}${st.mode==='방어'?' (주식 0%)':''}</b></div>`;
+        const mx=Math.max(...st.ranking.map(x=>Math.abs(x.mom)),.01);
+        h+=`<div class="lbl" style="margin-top:8px">60일 모멘텀 순위</div>`+st.ranking.slice(0,6).map(x=>`<div class="row"><span>${esc(x.name)}</span><span>${pct(x.mom)}</span></div><div class="meter"><span style="width:${(Math.abs(x.mom)/mx*100).toFixed(0)}%;background:${x.mom>=0?'var(--up)':'var(--dn)'}"></span></div>`).join('');
+      }
+    }
+    parts.push(h);
+  }
+  const cap=D.macro[a.id==='coin'?'btc':a.id];
+  parts.push(`<div class="lbl" style="margin-top:12px">최대 투입 비중 ${Math.round(cap*100)}% · 레드존 ${esc(D.blackout.map(d=>d.slice(5).replace('-','.')).join(', '))}</div>`);
+  $('strat').innerHTML=parts.join('<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">');
+}
+
+function renderDetail(){
+  const a=D.accounts.find(x=>x.id===cur);
+  $('dtitle').textContent=`${a.name} 계좌 · 예수금 ${money(a.cash,a.ccy)}`;
+  stratPanel(a);
+  const rows=a.positions.map(p=>`<tr><td><b>${esc(p.name)}</b><small>${esc(p.strategy)} · ${a.id==='coin'?(p.qty<1?p.qty.toFixed(6):p.qty.toFixed(2))+'개':(a.ccy==='USD'?p.qty.toFixed(2):Math.floor(p.qty).toLocaleString())+'주'} · 평균 ${money(p.avg,a.ccy)}</small></td><td class="num">${money(p.value,a.ccy)}<small>현재 ${money(p.price,a.ccy)}</small></td><td>${smoney(p.pnl,a.ccy)}</td><td>${pct(p.pnl_pct)}</td></tr>`);
+  $('ptab').tBodies[0].innerHTML=rows.join('');
+  $('ptab').style.display=rows.length?'':'none';
+  $('pempty').innerHTML=rows.length?'':'<div class="empty">보유 종목 없음 · 전략 조건 대기 중 (전액 예수금)</div>';
+}
+
+function renderJournal(){
+  $('jtabs').innerHTML=Object.entries(ACC).map(([k,v])=>`<button aria-pressed="${k===cur}" data-k="${k}">${v}</button>`).join('');
+  for(const b of $('jtabs').children)b.onclick=()=>{cur=b.dataset.k;location.hash=cur;renderAll()};
+  const a=D.accounts.find(x=>x.id===cur);
+  const items=[...D.trades.filter(t=>t.account===cur).map(t=>({...t,kind:'t'})),...D.events.filter(e=>e.account===cur).map(e=>({...e,kind:'e'}))]
+    .sort((x,y)=>y.t.localeCompare(x.t)||(x.kind==='e')-(y.kind==='e'));
+  if(!items.length){$('jlist').innerHTML='<div class="empty">아직 기록 없음</div>';return}
+  const days={};for(const it of items)(days[dayKey(it.t)]??=[]).push(it);
+  $('jlist').innerHTML=Object.entries(days).slice(0,30).map(([d,list])=>{
+    const tr=list.filter(x=>x.kind==='t');
+    const real=tr.reduce((s,x)=>s+(x.pnl??0),0),nb=tr.filter(x=>x.side==='BUY').length,ns=tr.length-nb;
+    return `<div class="day"><div class="dayh"><b class="num">${d.replace(/-/g,'.')}</b><span class="lbl">매수 ${nb} · 매도 ${ns} · 실현손익 ${smoney(real,a.ccy)}</span></div>`+
+    list.slice(0,80).map(x=>x.kind==='e'?
+      `<div class="ev"><span class="num lbl">${x.t.slice(11)}</span><span class="tag j">판단</span><div>${esc(x.text)}<div class="why">${esc(x.strategy)}</div></div><span></span></div>`:
+      `<div class="ev"><span class="num lbl">${x.t.slice(11)}</span><span class="tag ${x.side==='BUY'?'b':'s'}">${x.side==='BUY'?'매수':'매도'}</span><div><b>${esc(x.name)}</b> <span class="num lbl">${money(x.price,a.ccy)}</span><div class="why">${esc(x.reason)}</div></div><div class="amt num">${money(x.amount,a.ccy)}${x.pnl!=null?`<div>${smoney(x.pnl,a.ccy)}</div>`:''}</div></div>`).join('')+
+    (list.length>80?`<div class="ev"><span></span><span></span><div class="lbl">외 ${list.length-80}건</div><span></span></div>`:'')+`</div>`}).join('');
+}
+
+function renderAll(){renderCards();renderDetail();renderJournal()}
+const ro=new ResizeObserver(()=>{if(D){drawEq();drawSparks()}});
+ro.observe($('eqfig'));
+fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{D=j;renderTop();drawEq();renderDaily();renderAll()})
+  .catch(()=>{$('meta').textContent='데이터를 불러오지 못했습니다'});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ACC[h]&&h!==cur&&D){cur=h;renderAll()}});
+}
+</script>
+</body>
+</html>
