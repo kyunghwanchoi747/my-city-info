@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import time
 import urllib.request
 from datetime import datetime, timedelta
@@ -76,7 +77,7 @@ def run_grid(S, now, trades, events):
         events.append(dict(t=(parts[0] + " " + parts[1])[:16], account="coin", strategy="BTC 변동성 그리드", text=text))
     eng = Engine(st, log=glog)
     n = int((now - last).total_seconds() // 60) + 3
-    df = ohlcv("KRW-BTC", "minute1", min(n, 2400))
+    df = ohlcv("KRW-BTC", "minute1", min(n, 10080))  # 최대 7일 공백까지 재생
     day_df = ohlcv("KRW-BTC", "day", 40)
     df = df[(df.index > last) & (df.index < now)]
     if not eng.s.day:  # 첫 실행: 지금 바로 오늘 국면 판단
@@ -115,7 +116,7 @@ def run_alt(S, now, trades, names, tick):
         nonlocal last_hour
         for m in list(sl.book.pos):
             n = int((end - last_hour).total_seconds() // 3600) + 3
-            h = ohlcv(m, "minute60", min(n, 200))
+            h = ohlcv(m, "minute60", min(n, 400))
             if h is None:
                 continue
             h = h[(h.index >= last_hour) & (h.index < end) & (h.index + pd.Timedelta(hours=1) <= pd.Timestamp(now))]
@@ -228,7 +229,9 @@ def main():
     S["history"].append(dict(t=now.strftime(FMT), coin=round(coin_eq), kr=round(kr_eq), us=round(us_eq, 2), fx=round(fx, 2)))
     S["trades"].sort(key=lambda x: x["t"])
     S["events"].sort(key=lambda x: x["t"])
-    json.dump(S, open(a.state, "w"), ensure_ascii=False)
+    tmp = a.state + ".tmp"   # 중간에 끊겨도 상태 파일이 깨지지 않게: 임시 파일에 쓰고 교체
+    json.dump(S, open(tmp, "w"), ensure_ascii=False)
+    os.replace(tmp, a.state)
 
     # BTC 그리드 포지션
     es = eng.s
@@ -266,7 +269,9 @@ def main():
         ],
         history=S["history"], trades=S["trades"], events=S["events"][-400:],
     )
-    json.dump(out, open(a.out, "w"), ensure_ascii=False, default=float)
+    tmp = a.out + ".tmp"
+    json.dump(out, open(tmp, "w"), ensure_ascii=False, default=float)
+    os.replace(tmp, a.out)
     print(f"{now:%Y-%m-%d %H:%M} 코인 {coin_eq:,.0f}원 | 국내 {kr_eq:,.0f}원 | 해외 ${us_eq:,.2f} | "
           f"신규 매매 누적 {len(S['trades'])}건")
 
