@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { quoteFrontmatterColons } = require('./yaml-safe');
+const { quoteFrontmatterColons, savePostIfComplete } = require('./yaml-safe');
 
 // 네이버 키워드 도구로 추출한 분당/성남 부동산 및 재건축 관련 키워드들
 const KEYWORDS = [
@@ -186,7 +186,7 @@ tags: [성남부동산, 분당재건축, 판교부동산, ${selectedKeywords[0]}
     // 대표 이미지 삽입 (건물, 부동산 느낌)
     content = await insertPexelsPhoto(content, pexelsApiKey, 'modern city apartment');
     
-    fs.writeFileSync(filePath, quoteFrontmatterColons(content), 'utf8');
+    savePostIfComplete(fs, filePath, quoteFrontmatterColons(content));
     console.log(`트렌드 포스트 저장 완료: ${filename}`);
   } catch (err) {
     console.log('포스트 생성 실패:', err.message);
